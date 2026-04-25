@@ -1,0 +1,38 @@
+src/cvc_policy/agent/navigation.py
+  58f8247ca11e9d3f 60-64,160,170-171,173-174,224,226-231,233-234,236-239
+  h_d8c336a4ad718f 148-149,153-154,158-159,161-169,172,212,215,223,225,232,235,248-249
+src/cvc_policy/cogamer_policy.py
+  58f8247ca11e9d3f 109-112,298,305,315,344,351-354
+src/cvc_policy/agent/main.py
+  58f8247ca11e9d3f 78,160
+src/cvc_policy/llm_worker.py
+  h_d8c336a4ad718f 24
+  58f8247ca11e9d3f 13,302
+src/cvc_policy/programs.py
+  58f8247ca11e9d3f 11,17-18,351
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.3.4",
+  "base_commit_sha": "7d3b95bc83d2c9e549fb835ff9de18114374afff",
+  "prompts": {
+    "58f8247ca11e9d3f": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_2478ad04dffe2F4CUqbDbz4RET",
+        "model": "openai/gpt-5.3-codex"
+      },
+      "human_author": "poonai",
+      "messages": [],
+      "total_additions": 479,
+      "total_deletions": 128,
+      "accepted_lines": 66,
+      "overriden_lines": 5
+    }
+  },
+  "humans": {
+    "h_d8c336a4ad718f": {
+      "author": "poonai"
+    }
+  }
+}
