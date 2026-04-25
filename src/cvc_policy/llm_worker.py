@@ -10,6 +10,7 @@ never waits on the LLM.
 from __future__ import annotations
 
 import json
+import os
 import threading
 import time
 from typing import TYPE_CHECKING, Any
@@ -20,7 +21,7 @@ if TYPE_CHECKING:
     from cvc_policy.cogamer_policy import CvCAgentState
 
 
-_MODEL = "claude-haiku-4-5-20251001"
+_MODEL = os.environ.get("CVC_LLM_MODEL", "claude-haiku-4-5-20251001")
 _MAX_TOKENS = 400
 _HISTORY_TRIM_AT = 120
 _HISTORY_KEEP_TAIL = 40
@@ -298,6 +299,7 @@ class LLMWorker:
                 response_text += block.text
             elif getattr(block, "type", None) == "tool_use":
                 response_tools.append({"tool": block.name, "input": dict(block.input or {})})
+
         self._recorder.emit(
             type="llm_turn",
             agent=self._agent_id,

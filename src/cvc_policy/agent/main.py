@@ -75,6 +75,7 @@ class CvcEngine(RolesMixin, NavigationMixin, TargetingMixin, PressureMixin, Junc
         self._recent_navigation: deque[NavigationObservation] = deque(maxlen=6)
         self._current_target_position: tuple[int, int] | None = None
         self._current_target_kind: str | None = None
+        self._explore_target_history: list[tuple[int, int]] = []
         self._sticky_target_position: tuple[int, int] | None = None
         self._sticky_target_kind: str | None = None
         self._hotspots: dict[tuple[int, int], int] = {}
@@ -156,6 +157,7 @@ class CvcEngine(RolesMixin, NavigationMixin, TargetingMixin, PressureMixin, Junc
         self._stalled_steps = 0
         self._oscillation_steps = 0
         self._recent_navigation.clear()
+        self._explore_target_history.clear()
         self._clear_sticky_target()
         self._hotspots.clear()
         self._current_directive = MacroDirective()

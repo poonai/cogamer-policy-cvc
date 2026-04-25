@@ -57,6 +57,11 @@ class NavigationMixin:
     _fallback_action: str
     _resource_bias: str
     _last_inventory_signature: tuple[tuple[str, int], ...] | None
+    _explore_target_history: list[tuple[int, int]]
+
+    @staticmethod
+    def _is_explore_summary(summary: str) -> bool:
+        return summary.startswith("find_") or summary.startswith("explore")
 
     def _action(self, name: str, *, vibe: str | None = None) -> Action:
         action_name = name if name in self._action_names else self._fallback_action
@@ -73,7 +78,9 @@ class NavigationMixin:
     ) -> tuple[Action, str]:
         self._current_target_position = entity.position
         self._current_target_kind = entity.entity_type
-        return self._move_to_position(state, entity.position, summary=summary, vibe=vibe)
+        return self._move_to_position(
+            state, entity.position, summary=summary, vibe=vibe
+        )
 
     def _move_to_position(
         self,
@@ -93,7 +100,9 @@ class NavigationMixin:
 
         direction = direction_from_step(current, next_step)
         stationary_use = next_step == target and self._world_model.is_occupied(target)
-        self._last_attempt = MoveAttempt(direction=direction, stationary_use=stationary_use)
+        self._last_attempt = MoveAttempt(
+            direction=direction, stationary_use=stationary_use
+        )
         return self._action(f"move_{direction}", vibe=vibe), summary
 
     def _hold(self, *, summary: str, vibe: str | None = None) -> tuple[Action, str]:
@@ -102,14 +111,22 @@ class NavigationMixin:
             self._current_target_kind = "retreat"
         return self._action(self._fallback_action, vibe=vibe), summary
 
-    def _next_step(self, current: tuple[int, int], target: tuple[int, int]) -> tuple[int, int] | None:
+    def _next_step(
+        self, current: tuple[int, int], target: tuple[int, int]
+    ) -> tuple[int, int] | None:
         blocked = self._world_model.occupied_cells(exclude={target})
-        blocked.update(cell for cell, until_step in self._temp_blocks.items() if until_step >= self._step_index)
+        blocked.update(
+            cell
+            for cell, until_step in self._temp_blocks.items()
+            if until_step >= self._step_index
+        )
         return astar_next_step(current, target, blocked)
 
     def _update_temp_blocks(self, current_pos: tuple[int, int]) -> None:
         self._temp_blocks = {
-            cell: until_step for cell, until_step in self._temp_blocks.items() if until_step >= self._step_index
+            cell: until_step
+            for cell, until_step in self._temp_blocks.items()
+            if until_step >= self._step_index
         }
         if self._last_attempt is None or self._last_global_pos is None:
             return
@@ -121,20 +138,40 @@ class NavigationMixin:
         blocked_cell = (current_pos[0] + dx, current_pos[1] + dy)
         self._temp_blocks[blocked_cell] = self._step_index + _TEMP_BLOCK_STEPS
 
-    def _explore_action(self, state: MettagridState, *, role: str, summary: str) -> tuple[Action, str]:
+    def _explore_action(
+        self, state: MettagridState, *, role: str, summary: str
+    ) -> tuple[Action, str]:
         current_pos = absolute_position(state)
         hub = self._nearest_hub(state)  # type: ignore[attr-defined]
         center = (hub.global_x, hub.global_y) if hub is not None else current_pos
         offsets = explore_offsets(role)
-        offset_index = (self._explore_index + self._role_id) % len(offsets)
-        target = offsets[offset_index]
-        absolute_target = (center[0] + target[0], center[1] + target[1])
-        if manhattan(current_pos, absolute_target) <= 2:
-            self._explore_index += 1
+
+        def get_explore_target():
             offset_index = (self._explore_index + self._role_id) % len(offsets)
             target = offsets[offset_index]
             absolute_target = (center[0] + target[0], center[1] + target[1])
-        return self._move_to_position(state, absolute_target, summary=summary, vibe=role_vibe(role))
+            if manhattan(current_pos, absolute_target) <= 2:
+                self._explore_index += 1
+                offset_index = (self._explore_index + self._role_id) % len(offsets)
+                target = offsets[offset_index]
+                absolute_target = (center[0] + target[0], center[1] + target[1])
+            return absolute_target
+
+        # Skip already-seen explore targets, but only scan one full offset cycle.
+        attempts = 0
+        absolute_target = get_explore_target()
+        while attempts < len(offsets):
+            if absolute_target not in self._explore_target_history:
+                return self._move_to_position(
+                    state, absolute_target, summary=summary, vibe=role_vibe(role)
+                )
+            self._explore_index += 1
+            absolute_target = get_explore_target()
+            attempts += 1
+
+        return self._move_to_position(
+            state, absolute_target, summary=summary, vibe=role_vibe(role)
+        )
 
     def _unstick_action(self, state: MettagridState, role: str) -> tuple[Action, str]:
         current = absolute_position(state)
@@ -152,24 +189,54 @@ class NavigationMixin:
                 )
         self._explore_index += 1
         blocked = self._world_model.occupied_cells()
-        blocked.update(cell for cell, until_step in self._temp_blocks.items() if until_step >= self._step_index)
+        blocked.update(
+            cell
+            for cell, until_step in self._temp_blocks.items()
+            if until_step >= self._step_index
+        )
         for direction in unstick_directions(self._agent_id, self._step_index):
             dx, dy = _MOVE_DELTAS[direction]
             nxt = (current[0] + dx, current[1] + dy)
             if nxt in blocked:
                 continue
             self._last_attempt = MoveAttempt(direction=direction, stationary_use=False)
-            return self._action(f"move_{direction}", vibe=role_vibe(role)), f"unstick_{role}"
+            return self._action(
+                f"move_{direction}", vibe=role_vibe(role)
+            ), f"unstick_{role}"
         return self._hold(summary=f"unstick_{role}_hold", vibe=role_vibe(role))
 
-    def _update_stall_counter(self, state: MettagridState, current_pos: tuple[int, int]) -> None:
+    def _update_stall_counter(
+        self, state: MettagridState, current_pos: tuple[int, int]
+    ) -> None:
         inv_sig = inventory_signature(state)
-        if self._last_global_pos == current_pos and self._last_inventory_signature == inv_sig:
+        if (
+            self._last_global_pos == current_pos
+            and self._last_inventory_signature == inv_sig
+        ):
             self._stalled_steps += 1
         else:
             self._stalled_steps = 0
 
-    def _record_navigation_observation(self, current_pos: tuple[int, int], summary: str) -> None:
+    def _record_navigation_observation(
+        self, current_pos: tuple[int, int], summary: str
+    ) -> None:
+        prev_summary = (
+            self._recent_navigation[-1].subtask if self._recent_navigation else ""
+        )
+        prev_was_explore = self._is_explore_summary(prev_summary)
+        now_is_explore = self._is_explore_summary(summary)
+        if now_is_explore:
+            # New explore phase starts with a fresh target-history window.
+            if not prev_was_explore:
+                self._explore_target_history.clear()
+            if (
+                self._current_target_kind == "position"
+                and self._current_target_position is not None
+            ):
+                self._explore_target_history.append(self._current_target_position)
+        else:
+            self._explore_target_history.clear()
+
         self._recent_navigation.append(
             NavigationObservation(
                 position=current_pos,
@@ -178,4 +245,6 @@ class NavigationMixin:
                 target_position=self._current_target_position,
             )
         )
-        self._oscillation_steps = detect_extractor_oscillation(list(self._recent_navigation))
+        self._oscillation_steps = detect_extractor_oscillation(
+            list(self._recent_navigation)
+        )
