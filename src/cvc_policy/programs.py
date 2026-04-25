@@ -8,10 +8,13 @@ function returns a dict[str, Program] with query, action, and decision programs.
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from cvc_policy.agent import ELEMENTS, KnownEntity, manhattan, team_id
+
+_ANALYZE_MODEL = os.environ.get("CVC_LLM_MODEL", "claude-haiku-4-5-20251001")
 
 
 @dataclass
@@ -345,7 +348,7 @@ def all_programs() -> dict[str, Program]:
             system=_build_analysis_prompt,
             parser=_parse_analysis,
             config={
-                "model": "claude-haiku-4-5-20251001",
+                "model": _ANALYZE_MODEL,
                 "max_tokens": 200,
                 "temperature": 0.2,
                 "max_turns": 1,

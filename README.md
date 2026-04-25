@@ -12,6 +12,9 @@ cd cogamer-policy-cvc
 # Install
 pip install -e ".[llm]"
 
+# Optional: install local git hooks
+pre-commit install
+
 # Play a game
 softmax cogames play -m machina_1 -p class=cvc_policy.cogamer_policy.CvCPolicy --render=gui
 
@@ -20,6 +23,12 @@ softmax cogames eval -m machina_1 -p class=cvc_policy.cogamer_policy.CvCPolicy -
 
 # Submit
 cogames upload -p class=cvc_policy.cogamer_policy.CvCPolicy -n my-policy --setup-script setup_policy.py
+```
+
+Run hooks manually:
+
+```bash
+pre-commit run --all-files
 ```
 
 ## Architecture
