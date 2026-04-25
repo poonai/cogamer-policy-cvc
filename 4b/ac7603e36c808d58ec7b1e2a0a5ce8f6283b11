@@ -1,0 +1,38 @@
+src/cvc_policy/programs.py
+  58f8247ca11e9d3f 11,17-18,351
+pyproject.toml
+  58f8247ca11e9d3f 25-33
+.pre-commit-config.yaml
+  58f8247ca11e9d3f 1-14
+README.md
+  58f8247ca11e9d3f 15-17,28-31
+src/cvc_policy/cogamer_policy.py
+  58f8247ca11e9d3f 109-112,298,305,315,344,351-354
+src/cvc_policy/llm_worker.py
+  58f8247ca11e9d3f 13,24,302
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.3.4",
+  "base_commit_sha": "4bac7603e36c808d58ec7b1e2a0a5ce8f6283b11",
+  "prompts": {
+    "58f8247ca11e9d3f": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_2478ad04dffe2F4CUqbDbz4RET",
+        "model": "openai/gpt-5.3-codex"
+      },
+      "human_author": "poonai",
+      "messages": [],
+      "total_additions": 69,
+      "total_deletions": 95,
+      "accepted_lines": 89,
+      "overriden_lines": 0
+    }
+  },
+  "humans": {
+    "h_d8c336a4ad718f": {
+      "author": "poonai"
+    }
+  }
+}
