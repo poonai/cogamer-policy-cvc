@@ -292,13 +292,14 @@ class CvCPolicy(MultiAgentPolicy):
         game_id: str | None = None,
         record_dir: str | None = None,
         tps: float = 0.0,
+        llm_base_url: str | None = None,
         **kwargs: Any,
     ):
         if kwargs:
             raise TypeError(
                 f"CvCPolicy got unknown kwarg(s): {sorted(kwargs)}. "
                 "Known kwargs: device, programs, log, log_py, log_llm, "
-                "game_id, record_dir, tps."
+                "game_id, record_dir, tps, llm_base_url."
             )
         super().__init__(policy_env_info, device=device)
         self._programs = programs or all_programs()
@@ -308,6 +309,7 @@ class CvCPolicy(MultiAgentPolicy):
         self._episode_start = time.time()
         self._game_id = game_id if game_id is not None else f"game_{int(time.time())}"
         self._record_dir = record_dir
+        self._llm_base_url = llm_base_url
         streams: set[str] = set()
         if log:
             for part in str(log).split("+"):
@@ -336,13 +338,17 @@ class CvCPolicy(MultiAgentPolicy):
             raise RuntimeError(
                 "CvCPolicy requires an LLM. Set ANTHROPIC_API_KEY or COGORA_ANTHROPIC_KEY."
             )
+        base_url = self._llm_base_url or os.environ.get("CVC_LLM_BASE_URL") or os.environ.get("ANTHROPIC_BASE_URL")
         import logging
 
         logging.getLogger("httpx").setLevel(logging.WARNING)
 
         import anthropic
 
-        self._llm_client = anthropic.Anthropic(api_key=api_key)
+        client_kwargs: dict[str, Any] = {"api_key": api_key}
+        if base_url:
+            client_kwargs["base_url"] = base_url
+        self._llm_client = anthropic.Anthropic(**client_kwargs)
 
     @property
     def programs(self) -> dict[str, Program]:
